@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">LowRam Browser</string>
+    <string name="omnibox_hint">Search or type URL</string>
+    <string name="new_tab">New Tab</string>
+    <string name="incognito">Incognito</string>
+    <string name="standard">Standard</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="history">History</string>
+    <string name="downloads">Downloads</string>
+    <string name="settings">Settings</string>
+    <string name="find_in_page">Find in page</string>
+    <string name="desktop_site">Desktop site</string>
+    <string name="share">Share</string>
+    <string name="forward">Forward</string>
+    <string name="clear_data">Clear cache and browsing data</string>
+    <string name="no_tabs">No tabs open</string>
+</resources>
