@@ -1,0 +1,6 @@
+-keep class com.lowram.browser.data.db.** { *; }
+-keep class com.lowram.browser.data.model.** { *; }
+-keepattributes *Annotation*
+-dontwarn org.conscrypt.**
+-dontwarn okhttp3.**
+-keep class androidx.webkit.** { *; }
