@@ -194,12 +194,12 @@ fun OmniboxBar(
                         if (text.isNotEmpty()) {
                             IconButton(onClick = onClear) { Icon(Icons.Default.Clear, contentDescription = "Clear") }
                         }
-                        suggestions.forEach { s ->
-                            ListItem(
-                                headlineContent = { Text(s) },
-                                modifier = Modifier.clickable { onTextChange(s); onSubmit() }
-                            )
-                        }
+                    }
+                    suggestions.forEach { s ->
+                        ListItem(
+                            headlineContent = { Text(s) },
+                            modifier = Modifier.clickable { onTextChange(s); onSubmit() }
+                        )
                     }
                 }
             } else {
@@ -305,7 +305,7 @@ fun TabSwitcherScreen(
                 }
             }
             if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No tabs open")
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No tabs open") }
             }
         }
     }
