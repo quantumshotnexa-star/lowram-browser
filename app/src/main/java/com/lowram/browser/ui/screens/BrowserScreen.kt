@@ -1,9 +1,10 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.lowram.browser.ui.screens
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -22,13 +23,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lowram.browser.viewmodel.BrowserViewModel
 import com.lowram.browser.data.model.Tab
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserScreen(viewModel: BrowserViewModel = viewModel()) {
     val context = LocalContext.current
@@ -46,6 +52,8 @@ fun BrowserScreen(viewModel: BrowserViewModel = viewModel()) {
     val findQuery by viewModel.findQuery.collectAsState()
     val suggestions by viewModel.suggestions.collectAsState()
     val incognitoFilter by viewModel.incognitoFilter.collectAsState()
+    val fullScreen by viewModel.fullScreen.collectAsState()
+    val customView by viewModel.customView.collectAsState()
 
     var omniboxExpanded by remember { mutableStateOf(false) }
     var omniboxText by remember { mutableStateOf("") }
@@ -60,6 +68,22 @@ fun BrowserScreen(viewModel: BrowserViewModel = viewModel()) {
     }
     BackHandler(enabled = !canGoBack && omniboxExpanded) {
         omniboxExpanded = false
+    }
+    BackHandler(enabled = fullScreen) {
+        viewModel.exitFullScreen()
+    }
+
+    val view = LocalView.current
+    LaunchedEffect(fullScreen) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        if (fullScreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+        view.requestApplyInsets()
     }
 
     if (showTabSwitcher) {
@@ -91,8 +115,9 @@ fun BrowserScreen(viewModel: BrowserViewModel = viewModel()) {
     }
 
     Scaffold { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(if (fullScreen) PaddingValues(0.dp) else padding)) {
             // Omnibox
+            if (!fullScreen) {
             OmniboxBar(
                 url = url,
                 title = title,
@@ -128,10 +153,13 @@ fun BrowserScreen(viewModel: BrowserViewModel = viewModel()) {
                 onBookmarks = { screen = "bookmarks" },
                 onDownloads = { /* navigate */ },
                 onSettings = { screen = "settings" },
-                onClearData = { viewModel.clearBrowsingData() }
+                onClearData = { viewModel.clearBrowsingData() },
+                fullScreen = fullScreen,
+                onFullScreen = { viewModel.setFullScreen(!fullScreen) }
             )
+            }
 
-            if (showFindInPage) {
+            if (showFindInPage && !fullScreen) {
                 FindInPageBar(
                     query = findQuery,
                     onQueryChange = { viewModel.findInPage(it) },
@@ -150,10 +178,35 @@ fun BrowserScreen(viewModel: BrowserViewModel = viewModel()) {
                     )
                 }
             }
+
+            // Full-screen video / element (HTML fullscreen API)
+            val cv = customView
+            if (cv != null) {
+                key(cv) {
+                    AndroidView(
+                        factory = { ctx ->
+                            (cv.parent as? ViewGroup)?.removeView(cv)
+                            FrameLayout(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                addView(cv, ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                ))
+                            }
+                        },
+                        onRelease = { container -> container.removeAllViews() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OmniboxBar(
     url: String, title: String, progress: Float, tabCount: Int,
@@ -166,7 +219,8 @@ fun OmniboxBar(
     onForward: () -> Unit, canGoForward: Boolean,
     onFindInPage: () -> Unit, onDesktopSite: () -> Unit, desktopSite: Boolean,
     onShare: () -> Unit, onHistory: () -> Unit, onBookmarks: () -> Unit,
-    onDownloads: () -> Unit, onSettings: () -> Unit, onClearData: () -> Unit
+    onDownloads: () -> Unit, onSettings: () -> Unit, onClearData: () -> Unit,
+    fullScreen: Boolean = false, onFullScreen: () -> Unit = {}
 ) {
     Column {
         Surface(
@@ -237,6 +291,7 @@ fun OmniboxBar(
                             DropdownMenuItem(text = { Text(if (isBookmarked) "Remove bookmark" else "Bookmark") }, onClick = { onBookmark(); onDismissMenu() }, leadingIcon = { Icon(if (isBookmarked) Icons.Default.Star else Icons.Default.StarBorder, null) })
                             DropdownMenuItem(text = { Text("Find in page") }, onClick = { onFindInPage(); onDismissMenu() }, leadingIcon = { Icon(Icons.Default.Search, null) })
                             DropdownMenuItem(text = { Text(if (desktopSite) "Mobile site" else "Desktop site") }, onClick = { onDesktopSite(); onDismissMenu() }, leadingIcon = { Icon(Icons.Default.DesktopWindows, null) })
+                            DropdownMenuItem(text = { Text(if (fullScreen) "Exit full screen" else "Full screen") }, onClick = { onFullScreen(); onDismissMenu() }, leadingIcon = { Icon(Icons.Default.Fullscreen, null) })
                             DropdownMenuItem(text = { Text("Share") }, onClick = { onShare(); onDismissMenu() }, leadingIcon = { Icon(Icons.Default.Share, null) })
                             DropdownMenuItem(text = { Text("History") }, onClick = { onHistory(); onDismissMenu() }, leadingIcon = { Icon(Icons.Default.History, null) })
                             DropdownMenuItem(text = { Text("Bookmarks") }, onClick = { onBookmarks(); onDismissMenu() }, leadingIcon = { Icon(Icons.Default.Bookmarks, null) })
@@ -254,6 +309,7 @@ fun OmniboxBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FindInPageBar(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -262,6 +318,7 @@ fun FindInPageBar(query: String, onQueryChange: (String) -> Unit, onClose: () ->
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabSwitcherScreen(
     tabs: List<Tab>, incognitoFilter: Boolean,

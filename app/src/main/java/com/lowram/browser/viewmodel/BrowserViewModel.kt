@@ -74,6 +74,14 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     private val _incognitoFilter = MutableStateFlow(false)
     val incognitoFilter: StateFlow<Boolean> = _incognitoFilter.asStateFlow()
 
+    private val _fullScreen = MutableStateFlow(false)
+    val fullScreen: StateFlow<Boolean> = _fullScreen.asStateFlow()
+
+    private val _customView = MutableStateFlow<android.view.View?>(null)
+    val customView: StateFlow<android.view.View?> = _customView.asStateFlow()
+
+    private var customViewCallback: android.webkit.WebChromeClient.CustomViewCallback? = null
+
     private val tabStates = mutableMapOf<String, Bundle>()
     private var currentWebView: WebView? = null
 
@@ -213,6 +221,17 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
                     updateTab(tab.id, title = title)
                 }
             }
+            override fun onShowCustomView(view: android.view.View?, callback: CustomViewCallback?) {
+                customViewCallback = callback
+                _customView.value = view
+                _fullScreen.value = true
+            }
+            override fun onHideCustomView() {
+                try { customViewCallback?.onCustomViewHidden() } catch (_: Exception) { }
+                customViewCallback = null
+                _customView.value = null
+                _fullScreen.value = false
+            }
         }
 
         val bundle = tabStates[tab.id]
@@ -221,6 +240,12 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             wv.loadUrl(tab.url.ifBlank { "https://www.google.com" })
         }
+        try {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(wv) { view, insets ->
+                view.requestLayout()
+                insets
+            }
+        } catch (_: Exception) { }
         currentWebView = wv
         onWebViewCreated(wv, tab)
         return wv
@@ -306,6 +331,20 @@ class BrowserViewModel(app: Application) : AndroidViewModel(app) {
     fun setShowTabSwitcher(v: Boolean) { _showTabSwitcher.value = v }
     fun setShowFindInPage(v: Boolean) { _showFindInPage.value = v }
     fun setIncognitoFilter(v: Boolean) { _incognitoFilter.value = v }
+
+    fun setFullScreen(v: Boolean) { _fullScreen.value = v }
+    fun exitFullScreen() {
+        try { customViewCallback?.onCustomViewHidden() } catch (_: Exception) { }
+        customViewCallback = null
+        _customView.value = null
+        _fullScreen.value = false
+    }
+    fun hideCustomView() {
+        try { customViewCallback?.onCustomViewHidden() } catch (_: Exception) { }
+        customViewCallback = null
+        _customView.value = null
+        _fullScreen.value = false
+    }
 
     fun clearBrowsingData() {
         viewModelScope.launch(Dispatchers.IO) {
